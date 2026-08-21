@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AR ทำท่ารูปทรง - ด้วยมือและนิ้ว (คณิต ป.1)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Thai Font: Kanit -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- MediaPipe Hands & Camera Utils -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        * {
+            font-family: 'Kanit', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* Soft Pastel Clay-morphic UI Elements */
+        .clay-card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(14px);
+            border: 4px solid #FFFFFF;
+            border-radius: 2rem;
+            box-shadow: 0 16px 32px rgba(100, 116, 139, 0.18), inset 0 3px 0 #FFFFFF;
+        }
+
+        .clay-btn {
+            background: linear-gradient(135deg, #FF76A0 0%, #FF5388 100%);
+            border: 3px solid #FFFFFF;
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 0 #D12E62, 0 12px 20px rgba(255, 83, 136, 0.35);
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            color: #FFFFFF;
+        }
+
+        .clay-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #D12E62, 0 4px 10px rgba(255, 83, 136, 0.2);
+        }
+
+        .clay-btn-green {
+            background: linear-gradient(135deg, #4ADE80 0%, #22C55E 100%);
+            box-shadow: 0 8px 0 #15803D, 0 12px 20px rgba(34, 197, 94, 0.35);
+        }
+        .clay-btn-green:active {
+            box-shadow: 0 2px 0 #15803D, 0 4px 10px rgba(34, 197, 94, 0.2);
+        }
+
+        .clay-badge {
+            background: rgba(255, 255, 255, 0.95);
+            border: 3px solid #E2E8F0;
+            border-radius: 1.25rem;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Glow Animations */
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.8)); }
+            50% { transform: scale(1.05); filter: drop-shadow(0 0 24px rgba(255, 215, 0, 1)); }
+        }
+        .animate-pulse-glow {
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+
+        /* Mirror Video Element */
+        #webcam, #ar-canvas {
+            transform: scaleX(-1);
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 h-screen w-screen overflow-hidden select-none">
+
+    <!-- START SCREEN -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-gradient-to-br from-pink-100 via-sky-100 to-emerald-100">
+        <div class="clay-card max-w-lg w-full p-5 md:p-7 text-center flex flex-col items-center relative overflow-hidden">
+            <!-- Decorative Pastel Clay Shapes -->
+            <div class="absolute -top-6 -left-6 w-20 h-20 bg-pink-300 rounded-full opacity-60 blur-sm"></div>
+            <div class="absolute -bottom-6 -right-6 w-24 h-24 bg-sky-300 rounded-full opacity-60 blur-sm"></div>
+
+            <div class="inline-block bg-pink-500 text-white font-extrabold text-xs md:text-sm px-4 py-1 rounded-full mb-2 tracking-wide shadow-md">
+                คณิตศาสตร์ ป.1 (อายุ 6-7 ปี)
+            </div>
+
+            <h1 class="text-3xl md:text-4xl font-black text-slate-800 mb-1 leading-tight">
+                AR <span class="text-pink-500">ทำท่ารูปทรง</span> ด้วยนิ้ว
+            </h1>
+            <p class="text-xs md:text-sm text-slate-600 font-semibold mb-4">
+                ใช้นิ้วมือแปลงร่างเป็นรูปทรงเรขาคณิตง่ายๆ หน้ากล้อง!
+            </p>
+
+            <!-- Kid Friendly Hand Gesture Guide Cards -->
+            <div class="grid grid-cols-2 gap-2.5 w-full mb-5 text-left">
+                <!-- Straight Line -->
+                <div class="bg-amber-50 p-2.5 rounded-2xl border-2 border-amber-200 flex items-center gap-2.5">
+                    <div class="w-10 h-10 bg-amber-400 rounded-xl flex items-center justify-center text-white text-xl font-black shrink-0 shadow-sm">
+                        ☝️
+                    </div>
+                    <div>
+                        <div class="font-bold text-amber-900 text-xs md:text-sm">เส้นตรง</div>
+                        <div class="text-[11px] text-amber-700 leading-tight">ชูนิ้วชี้ 1 นิ้วขึ้นตรงๆ</div>
+                    </div>
+                </div>
+
+                <!-- Triangle -->
+                <div class="bg-emerald-50 p-2.5 rounded-2xl border-2 border-emerald-200 flex items-center gap-2.5">
+                    <div class="w-10 h-10 bg-emerald-400 rounded-xl flex items-center justify-center text-white text-xl font-black shrink-0 shadow-sm">
+                        🔺
+                    </div>
+                    <div>
+                        <div class="font-bold text-emerald-900 text-xs md:text-sm">สามเหลี่ยม</div>
+                        <div class="text-[11px] text-emerald-700 leading-tight">แตะปลายนิ้วชี้ 2 ข้างเข้าหากัน</div>
+                    </div>
+                </div>
+
+                <!-- Square -->
+                <div class="bg-sky-50 p-2.5 rounded-2xl border-2 border-sky-200 flex items-center gap-2.5">
+                    <div class="w-10 h-10 bg-sky-400 rounded-xl flex items-center justify-center text-white text-xl font-black shrink-0 shadow-sm">
+                        🔲
+                    </div>
+                    <div>
+                        <div class="font-bold text-sky-900 text-xs md:text-sm">สี่เหลี่ยม</div>
+                        <div class="text-[11px] text-sky-700 leading-tight">กางนิ้วชี้กับโป้ง 2 มือประกบกัน</div>
+                    </div>
+                </div>
+
+                <!-- Circle -->
+                <div class="bg-purple-50 p-2.5 rounded-2xl border-2 border-purple-200 flex items-center gap-2.5">
+                    <div class="w-10 h-10 bg-purple-400 rounded-xl flex items-center justify-center text-white text-xl font-black shrink-0 shadow-sm">
+                        👌
+                    </div>
+                    <div>
+                        <div class="font-bold text-purple-900 text-xs md:text-sm">วงกลม</div>
+                        <div class="text-[11px] text-purple-700 leading-tight">จีบนิ้วชี้กับนิ้วโป้งติดกัน</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-100 rounded-2xl p-2.5 mb-5 w-full text-left text-xs text-slate-600 leading-relaxed flex items-center gap-2">
+                <span class="text-lg">💡</span>
+                <span>นั่งชูมือให้กล้องเห็นได้ชัดเจน ไม่ต้องถอยไปไกลจ้า~</span>
+            </div>
+
+            <button id="btn-start" onclick="startGame()" class="clay-btn clay-btn-green text-lg font-extrabold py-3 px-8 w-full">
+                📸 เริ่มสนุกกันเลย!
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN GAME VIEWPORT -->
+    <div id="game-container" class="relative w-full h-full bg-slate-950 flex items-center justify-center overflow-hidden">
+        <!-- Active Mirror Video -->
+        <video id="webcam" class="absolute inset-0 w-full h-full" playsinline></video>
+        <!-- AR Hand Skeleton Canvas -->
+        <canvas id="ar-canvas" class="absolute inset-0 w-full h-full z-10 pointer-events-none"></canvas>
+
+        <!-- TOP FLOATING HEADER HUD -->
+        <div class="absolute top-3 left-0 right-0 z-20 flex flex-col items-center px-4 pointer-events-none">
+            <!-- Score and Round Indicators -->
+            <div class="flex items-center justify-between w-full max-w-md mb-2">
+                <!-- Round Badge -->
+                <div class="clay-badge px-3 py-1.5 flex items-center gap-1.5 text-xs md:text-sm font-extrabold text-slate-700">
+                    <span class="text-pink-500 text-base">🎯</span>
+                    <span>ด่าน: <span id="round-num" class="text-pink-600 font-black">1</span>/8</span>
+                </div>
+
+                <!-- Stars Indicator -->
+                <div id="stars-container" class="clay-badge px-3 py-1.5 flex items-center gap-1 text-yellow-500 text-sm md:text-base">
+                    <span>⭐</span><span>⭐</span><span>⭐</span>
+                </div>
+
+                <!-- Score Badge -->
+                <div class="clay-badge px-3 py-1.5 flex items-center gap-1.5 text-xs md:text-sm font-extrabold text-slate-700">
+                    <span class="text-amber-500 text-base">🏆</span>
+                    <span><span id="score-val" class="text-amber-600 font-black">0</span> คะแนน</span>
+                </div>
+            </div>
+
+            <!-- Target Shape Mission Card -->
+            <div id="prompt-card" class="clay-card px-5 py-2.5 text-center max-w-sm w-full transition-all duration-300 pointer-events-auto border-4 border-pink-400">
+                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">ภารกิจของคุณ</div>
+                <div id="prompt-text" class="text-xl md:text-2xl font-black text-slate-800 leading-tight flex items-center justify-center gap-2">
+                    ทำมือเป็นรูป <span id="target-shape-name" class="text-pink-600">สามเหลี่ยม</span>
+                </div>
+            </div>
+
+            <!-- Status Guidance Banner -->
+            <div id="status-banner" class="mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-slate-900/80 text-white backdrop-blur-md shadow-lg border border-white/20 transition-all duration-300">
+                📖 อ่านคำสั่ง แล้วเตรียมพร้อม...
+            </div>
+        </div>
+
+        <!-- BOTTOM CONTROLS -->
+        <div class="absolute bottom-4 left-4 z-20 flex gap-2 pointer-events-auto">
+            <button onclick="toggleAudio()" id="btn-audio" class="clay-badge p-3 text-slate-700 hover:scale-105 active:scale-95 text-lg font-bold">
+                🔊
+            </button>
+        </div>
+
+        <!-- CAMERA PERMISSION ERROR MODAL -->
+        <div id="camera-error" class="hidden absolute inset-0 z-50 bg-slate-900/90 flex items-center justify-center p-4">
+            <div class="clay-card p-6 max-w-sm text-center">
+                <div class="text-4xl mb-3">📷❌</div>
+                <h3 class="text-xl font-bold text-slate-800 mb-2">ไม่สามารถเปิดกล้องได้</h3>
+                <p class="text-xs text-slate-600 mb-4">โปรดอนุญาตให้ใช้งานกล้องถ่ายรูปในเบราว์เซอร์ เพื่อให้ระบบตรวจจับท่านิ้วมือได้</p>
+                <button onclick="location.reload()" class="clay-btn text-sm font-bold py-2.5 px-6">ลองใหม่อีกครั้ง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY MODAL -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="clay-card max-w-md w-full p-6 text-center flex flex-col items-center animate-pulse-glow">
+            <div class="text-5xl mb-2">🎉🏆</div>
+            <h2 class="text-3xl font-black text-slate-800 mb-1">เก่งมาก ๆ เลย!</h2>
+            <p class="text-sm font-semibold text-slate-600 mb-4">หนูรู้จักรูปทรงเรขาคณิตผ่านนิ้วมือแล้ว!</p>
+
+            <!-- Stars Awarded -->
+            <div id="final-stars" class="flex justify-center gap-2 text-4xl md:text-5xl my-2">
+                <span>⭐</span><span>⭐</span><span>⭐</span>
+            </div>
+
+            <!-- Score Summary -->
+            <div class="bg-amber-50 rounded-2xl p-4 w-full my-4 border-2 border-amber-200">
+                <div class="text-xs text-amber-700 font-bold uppercase">คะแนนรวมทั้งหมด</div>
+                <div id="final-score" class="text-4xl font-black text-amber-600">800</div>
+                <div class="text-xs text-amber-600 mt-1">เต็ม 800 คะแนน</div>
+            </div>
+
+            <button onclick="resetGame()" class="clay-btn clay-btn-green text-lg font-extrabold py-3 px-8 w-full">
+                🔄 เล่นใหม่อีกครั้ง
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /*
+         * Game Constants & Finger Shape Definitions
+         */
+        const TOTAL_ROUNDS = 8;
+        const TARGET_DWELL_TIME = 0.9; // Fast dwell time (0.9s) for effortless kids gameplay
+        const READING_PAUSE_TIME = 1.3; 
+        const NEUTRAL_HOLD_TIME = 0.3; 
+
+        const SHAPES = {
+            STRAIGHT: { name: 'เส้นตรง', icon: '☝️', color: '#F59E0B', desc: 'ชูนิ้วชี้ 1 นิ้วขึ้นตรงๆ' },
+            TRIANGLE: { name: 'สามเหลี่ยม', icon: '🔺', color: '#10B981', desc: 'แตะปลายนิ้วชี้ 2 ข้างเข้าหากัน' },
+            SQUARE:   { name: 'สี่เหลี่ยม', icon: '🔲', color: '#0284C7', desc: 'กางนิ้วชี้และนิ้วโป้ง 2 มือประกบกัน' },
+            CIRCLE:   { name: 'วงกลม', icon: '👌', color: '#8B5CF6', desc: 'จีบนิ้วชี้กับนิ้วโป้งติดกัน' }
+        };
+
+        const SHAPE_KEYS = Object.keys(SHAPES);
+
+        // Application State Variables
+        let currentRound = 1;
+        let score = 0;
+        let targetShape = 'TRIANGLE';
+        let gameState = 'START'; // START, READING, WAIT_NEUTRAL, ACTIVE, VICTORY
+        let stateTimer = 0;
+        let dwellTimer = 0;
+        let neutralTimer = 0;
+
+        let soundEnabled = true;
+        let lastTimestamp = 0;
+        let cameraStream = null;
+        let handsDetector = null;
+        let detectedHands = [];
+
+        // Canvas & Video Elements
+        const videoElement = document.getElementById('webcam');
+        const canvasElement = document.getElementById('ar-canvas');
+        const ctx = canvasElement.getContext('2d');
+
+        // Web Audio Synthesizer
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playBeep(freq = 440, type = 'sine', duration = 0.12) {
+            if (!soundEnabled) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playSuccessFanfare() {
+            if (!soundEnabled) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, idx) => {
+                setTimeout(() => playBeep(freq, 'triangle', 0.22), idx * 90);
+            });
+        }
+
+        function playDropHandChime() {
+            if (!soundEnabled) return;
+            playBeep(329.63, 'sine', 0.1);
+        }
+
+        function speakThaiText(text) {
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'th-TH';
+                utterance.rate = 0.95;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {}
+        }
+
+        function toggleAudio() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-audio').innerText = soundEnabled ? '🔊' : '🔇';
+        }
+
+        /*
+         * STREAMING_CHUNK: Initializing MediaPipe Hands detector and camera stream...
+         */
+        async function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+                    audio: false
+                });
+                videoElement.srcObject = cameraStream;
+                await videoElement.play();
+
+                // Initialize MediaPipe Hands
+                handsDetector = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+
+                handsDetector.setOptions({
+                    maxNumHands: 2,
+                    modelComplexity: 1,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                handsDetector.onResults(onHandResults);
+
+                // Start Camera Feed
+                const camera = new Camera(videoElement, {
+                    onFrame: async () => {
+                        await handsDetector.send({ image: videoElement });
+                    },
+                    width: 1280,
+                    height: 720
+                });
+                camera.start();
+
+                score = 0;
+                currentRound = 1;
+                startRound();
+
+                requestAnimationFrame(gameLoop);
+
+            } catch (err) {
+                console.error("Camera access failed:", err);
+                document.getElementById('camera-error').classList.remove('hidden');
+            }
+        }
+
+        function resizeCanvas() {
+            canvasElement.width = window.innerWidth;
+            canvasElement.height = window.innerHeight;
+        }
+
+        function onHandResults(results) {
+            if (results && results.multiHandLandmarks) {
+                detectedHands = results.multiHandLandmarks;
+            } else {
+                detectedHands = [];
+            }
+        }
+
+        /*
+         * STREAMING_CHUNK: Evaluating hand landmark positions and finger gesture geometric matching...
+         */
+        function classifyHandGesture(hands) {
+            if (!hands || hands.length === 0) return 'NEUTRAL';
+
+            // Distance helper function
+            const dist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+            // Finger status helper for a single hand
+            const getFingerState = (hand) => {
+                const wrist = hand[0];
+                const thumbTip = hand[4];
+                const indexTip = hand[8];
+                const indexPip = hand[6];
+                const middleTip = hand[12];
+                const ringTip = hand[16];
+                const pinkyTip = hand[20];
+
+                // Hand scale (wrist to index MCP distance)
+                const scale = dist(wrist, hand[5]) || 0.1;
+
+                const indexExtended = indexTip.y < indexPip.y && (wrist.y - indexTip.y) > scale * 0.8;
+                const middleFolded = dist(middleTip, wrist) < scale * 1.5;
+                const ringFolded = dist(ringTip, wrist) < scale * 1.5;
+                const pinkyFolded = dist(pinkyTip, wrist) < scale * 1.5;
+                const thumbIndexTouch = dist(thumbTip, indexTip) < scale * 0.45;
+
+                return { scale, wrist, thumbTip, indexTip, indexExtended, middleFolded, ringFolded, pinkyFolded, thumbIndexTouch };
+            };
+
+            const h1 = getFingerState(hands[0]);
+
+            // 1. Check CIRCLE (👌 จีบนิ้วชี้กับนิ้วโป้งติดกัน)
+            if (h1.thumbIndexTouch && !h1.indexExtended) {
+                return 'CIRCLE';
+            }
+
+            // 2. Check STRAIGHT LINE (☝️ ชูนิ้วชี้ 1 นิ้วขึ้นตรงๆ)
+            if (h1.indexExtended && h1.middleFolded && h1.ringFolded && h1.pinkyFolded) {
+                return 'STRAIGHT';
+            }
+
+            // 2-Hand Gestures
+            if (hands.length >= 2) {
+                const h2 = getFingerState(hands[1]);
+
+                const indexTipsDist = dist(h1.indexTip, h2.indexTip);
+                const wristsDist = dist(h1.wrist, h2.wrist);
+
+                // 3. Check TRIANGLE (🔺 ปลายนิ้วชี้ 2 ข้างแตะกันเป็นยอดหลังคา)
+                const indexTipsTouching = indexTipsDist < (h1.scale + h2.scale) * 0.5;
+                const wristsSeparated = wristsDist > indexTipsDist * 1.5;
+
+                if (indexTipsTouching && wristsSeparated && h1.indexTip.y < h1.wrist.y && h2.indexTip.y < h2.wrist.y) {
+                    return 'TRIANGLE';
+                }
+
+                // 4. Check SQUARE (🔲 กางนิ้วชี้และนิ้วโป้งประกบกันเป็นกรอบ)
+                const h1ThumbToH2Index = dist(h1.thumbTip, h2.indexTip);
+                const h2ThumbToH1Index = dist(h2.thumbTip, h1.indexTip);
+                const boxClosed = (h1ThumbToH2Index < (h1.scale + h2.scale) * 0.6) && (h2ThumbToH1Index < (h1.scale + h2.scale) * 0.6);
+
+                if (boxClosed) {
+                    return 'SQUARE';
+                }
+            }
+
+            return 'OTHER';
+        }
+
+        /*
+         * STREAMING_CHUNK: Managing round transitions and active game state flow...
+         */
+        function startRound() {
+            let nextShape = SHAPE_KEYS[Math.floor(Math.random() * SHAPE_KEYS.length)];
+            if (currentRound > 1 && nextShape === targetShape) {
+                nextShape = SHAPE_KEYS[(SHAPE_KEYS.indexOf(nextShape) + 1) % SHAPE_KEYS.length];
+            }
+            targetShape = nextShape;
+
+            document.getElementById('round-num').innerText = currentRound;
+            document.getElementById('score-val').innerText = score;
+
+            const shapeInfo = SHAPES[targetShape];
+            const nameSpan = document.getElementById('target-shape-name');
+            nameSpan.innerText = `${shapeInfo.icon} ${shapeInfo.name}`;
+            nameSpan.style.color = shapeInfo.color;
+
+            gameState = 'READING';
+            stateTimer = READING_PAUSE_TIME;
+            dwellTimer = 0;
+            neutralTimer = 0;
+
+            const banner = document.getElementById('status-banner');
+            banner.innerText = `📖 คำสั่ง: ${shapeInfo.desc}`;
+            banner.className = "mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-amber-500 text-white shadow-lg border border-white/20";
+
+            speakThaiText(`ทำมือเป็นรูป${shapeInfo.name}`);
+        }
+
+        /*
+         * STREAMING_CHUNK: Running main animation loop, state triggers, and AR skeletal drawing...
+         */
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+            lastTimestamp = timestamp;
+
+            ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+            const activeGesture = classifyHandGesture(detectedHands);
+
+            // State Machine Logic
+            if (gameState === 'READING') {
+                stateTimer -= dt;
+                if (stateTimer <= 0) {
+                    gameState = 'WAIT_NEUTRAL';
+                    playDropHandChime();
+                }
+            } else if (gameState === 'WAIT_NEUTRAL') {
+                const banner = document.getElementById('status-banner');
+                banner.innerText = '👇 เอามือลงพักก่อนเปลี่ยนรูปนะ~';
+                banner.className = "mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-sky-500 text-white shadow-lg border border-white/20 animate-bounce";
+
+                if (activeGesture === 'NEUTRAL' || detectedHands.length === 0) {
+                    neutralTimer += dt;
+                    if (neutralTimer >= NEUTRAL_HOLD_TIME) {
+                        gameState = 'ACTIVE';
+                        dwellTimer = 0;
+                        speakThaiText("ทำมือเลย!");
+                    }
+                } else {
+                    neutralTimer = 0;
+                }
+            } else if (gameState === 'ACTIVE') {
+                const banner = document.getElementById('status-banner');
+
+                if (activeGesture === targetShape) {
+                    dwellTimer += dt;
+                    banner.innerText = '⚡ เก่งมาก! ค้างมือไว้แป๊บหนึ่ง...';
+                    banner.className = "mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-emerald-500 text-white shadow-lg border border-white/20";
+
+                    if (Math.floor(dwellTimer * 10) % 3 === 0) {
+                        playBeep(450 + dwellTimer * 350, 'sine', 0.05);
+                    }
+
+                    if (dwellTimer >= TARGET_DWELL_TIME) {
+                        score += 100;
+                        playSuccessFanfare();
+
+                        if (currentRound < TOTAL_ROUNDS) {
+                            currentRound++;
+                            startRound();
+                        } else {
+                            gameState = 'VICTORY';
+                            showVictoryScreen();
+                        }
+                    }
+                } else if (activeGesture !== 'NEUTRAL' && activeGesture !== 'OTHER') {
+                    const wrongShapeName = SHAPES[activeGesture]?.name || activeGesture;
+                    banner.innerText = `💡 นี่คือรูป${wrongShapeName}! ลองทำ${SHAPES[targetShape].name}ใหม่นะ~`;
+                    banner.className = "mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-pink-500 text-white shadow-lg border border-white/20";
+                    dwellTimer = Math.max(0, dwellTimer - dt * 2);
+                } else {
+                    banner.innerText = `✨ ${SHAPES[targetShape].desc}`;
+                    banner.className = "mt-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-extrabold bg-slate-900/80 text-white shadow-lg border border-white/20";
+                    dwellTimer = Math.max(0, dwellTimer - dt * 1.5);
+                }
+            }
+
+            // Render AR Skeleton & Shape Graphics
+            if (detectedHands.length > 0) {
+                drawNeonHandSkeleton(detectedHands);
+                drawDwellCircle(detectedHands, dwellTimer / TARGET_DWELL_TIME);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /*
+         * STREAMING_CHUNK: Rendering neon hand bones and shape overlays on camera canvas...
+         */
+        function drawNeonHandSkeleton(hands) {
+            const w = canvasElement.width;
+            const h = canvasElement.height;
+
+            const mapPoint = (lm) => ({
+                x: (1 - lm.x) * w,
+                y: lm.y * h
+            });
+
+            // Hand connection lines
+            const fingerConnections = [
+                [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
+                [0, 5], [5, 6], [6, 7], [7, 8],       // Index
+                [9, 10], [10, 11], [11, 12],          // Middle
+                [13, 14], [14, 15], [15, 16],        // Ring
+                [0, 17], [17, 18], [18, 19], [19, 20], // Pinky
+                [5, 9], [9, 13], [13, 17]              // Palm
+            ];
+
+            ctx.save();
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#00FFCC';
+            ctx.strokeStyle = '#00FF88';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+
+            hands.forEach((hand) => {
+                // Draw bone lines
+                fingerConnections.forEach(([i, j]) => {
+                    const p1 = mapPoint(hand[i]);
+                    const p2 = mapPoint(hand[j]);
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                });
+
+                // Highlight Finger Tips
+                [4, 8, 12, 16, 20].forEach(tipIdx => {
+                    const p = mapPoint(hand[tipIdx]);
+                    ctx.fillStyle = '#FF00A0';
+                    ctx.shadowColor = '#FF00A0';
+                    ctx.shadowBlur = 16;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            });
+
+            ctx.restore();
+        }
+
+        function drawDwellCircle(hands, progress) {
+            if (gameState !== 'ACTIVE' && gameState !== 'WAIT_NEUTRAL') return;
+
+            const w = canvasElement.width;
+            const h = canvasElement.height;
+
+            // Center between hands
+            let cx = 0, cy = 0;
+            hands.forEach(hand => {
+                cx += (1 - hand[8].x) * w;
+                cy += hand[8].y * h;
+            });
+            cx /= hands.length;
+            cy /= hands.length;
+
+            const radius = 45;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+
+            if (progress > 0) {
+                const fillProgress = Math.min(1, Math.max(0, progress));
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fillProgress);
+                ctx.strokeStyle = SHAPES[targetShape]?.color || '#4ADE80';
+                ctx.shadowColor = SHAPES[targetShape]?.color || '#4ADE80';
+                ctx.shadowBlur = 18;
+                ctx.lineWidth = 10;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function showVictoryScreen() {
+            document.getElementById('final-score').innerText = score;
+
+            let starsHtml = '<span>⭐</span>';
+            if (score >= 600) starsHtml += '<span>⭐</span>';
+            if (score >= 800) starsHtml += '<span>⭐</span>';
+
+            document.getElementById('final-stars').innerHTML = starsHtml;
+            document.getElementById('victory-modal').classList.remove('hidden');
+
+            playSuccessFanfare();
+        }
+
+        function resetGame() {
+            document.getElementById('victory-modal').classList.add('hidden');
+            score = 0;
+            currentRound = 1;
+            startRound();
+        }
+    </script>
+</body>
+</html>
